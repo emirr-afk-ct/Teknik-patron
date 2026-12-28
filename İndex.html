@@ -1,0 +1,204 @@
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Teknik Patron</title>
+<style>
+body{margin:0;overflow:hidden;background:#101820;font-family:Arial;color:white}
+canvas{display:block}
+#ui{position:absolute;top:12px;left:0;width:100%;text-align:center;pointer-events:none}
+h2{margin:5px;color:white}
+#score{font-size:25px;font-weight:bold}
+#controls{position:absolute;bottom:25px;width:100%;display:flex;justify-content:center;gap:15px}
+button{padding:15px 23px;border:0;border-radius:12px;background:#168b50;color:white;font-weight:bold;font-size:16px}
+</style>
+</head>
+<body>
+<div id="ui">
+<h2>TEKNİK PATRON</h2>
+<div id="score">MAVİ 0 - 0 KIRMIZI</div>
+</div>
+<div id="controls">
+<button id="start">MAÇI BAŞLAT</button>
+<button id="shoot">ŞUT ÇEK</button>
+</div>
+
+<script type="module">
+import * as THREE from
+'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x101820);
+
+const camera=new THREE.PerspectiveCamera(
+55,innerWidth/innerHeight,0.1,1000
+);
+camera.position.set(0,22,29);
+camera.lookAt(0,0,0);
+
+const renderer=new THREE.WebGLRenderer({antialias:false});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+renderer.setSize(innerWidth,innerHeight);
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x36552b,2));
+const light=new THREE.DirectionalLight(0xffffff,2);
+light.position.set(0,20,10);
+scene.add(light);
+
+function material(color){
+return new THREE.MeshStandardMaterial({color});
+}
+
+// Saha
+const grass=new THREE.Mesh(
+new THREE.PlaneGeometry(18,30),
+material(0x237b39)
+);
+grass.rotation.x=-Math.PI/2;
+scene.add(grass);
+
+function line(x1,z1,x2,z2){
+const points=[
+new THREE.Vector3(x1,.04,z1),
+new THREE.Vector3(x2,.04,z2)
+];
+scene.add(new THREE.Line(
+new THREE.BufferGeometry().setFromPoints(points),
+new THREE.LineBasicMaterial({color:0xffffff})
+));
+}
+
+line(-9,-15,9,-15);
+line(-9,15,9,15);
+line(-9,-15,-9,15);
+line(9,-15,9,15);
+line(-9,0,9,0);
+
+const circle=new THREE.Mesh(
+new THREE.RingGeometry(2.8,2.9,64),
+material(0xffffff)
+);
+circle.rotation.x=-Math.PI/2;
+circle.position.y=.05;
+scene.add(circle);
+
+// Ceza alanları
+function boxLine(z){
+line(-5,z,5,z);
+line(-5,z,-5,z+(z<0?3: -3));
+line(5,z,5,z+(z<0?3: -3));
+line(-5,z+(z<0?3:-3),5,z+(z<0?3:-3));
+}
+boxLine(-15);
+boxLine(15);
+
+// Kaleler
+function goal(z){
+const m=material(0xffffff);
+const post1=new THREE.Mesh(new THREE.BoxGeometry(.15,2,.15),m);
+const post2=post1.clone();
+const bar=new THREE.Mesh(new THREE.BoxGeometry(5,.15,.15),m);
+post1.position.set(-2.5,1,z);
+post2.position.set(2.5,1,z);
+bar.position.set(0,2,z);
+scene.add(post1,post2,bar);
+}
+goal(-15);
+goal(15);
+
+// Futbolcular
+const players=[];
+function player(x,z,color){
+const group=new THREE.Group();
+const body=new THREE.Mesh(
+new THREE.CylinderGeometry(.35,.4,.9,8),
+material(color)
+);
+body.position.y=.65;
+const head=new THREE.Mesh(
+new THREE.SphereGeometry(.23,8,8),
+material(0xe5b58c)
+);
+head.position.y=1.25;
+group.add(body,head);
+group.position.set(x,0,z);
+scene.add(group);
+players.push(group);
+}
+
+for(let i=0;i<5;i++){
+player(-5+i*2.5,7,0x168bff);
+player(-5+i*2.5,-7,0xe52b35);
+}
+
+// Top
+const ball=new THREE.Mesh(
+new THREE.SphereGeometry(.32,16,16),
+material(0xffffff)
+);
+ball.position.set(0,.32,0);
+scene.add(ball);
+
+let running=false;
+let velocity=0;
+let scoreBlue=0;
+let scoreRed=0;
+let last=0;
+
+document.getElementById('start').onclick=()=>{
+running=!running;
+document.getElementById('start').textContent=
+running?'DURDUR':'MAÇI BAŞLAT';
+};
+
+document.getElementById('shoot').onclick=()=>{
+if(running) velocity=-12;
+};
+
+function animate(){
+requestAnimationFrame(animate);
+const t=performance.now()/1000;
+
+if(running){
+players.forEach((p,i)=>{
+p.position.x+=Math.sin(t*1.5+i)*.008;
+p.position.z+=Math.cos(t*1.2+i)*.009;
+});
+
+if(velocity!==0){
+ball.position.z+=velocity*.016;
+velocity*=.985;
+}
+
+if(ball.position.z < -14){
+scoreBlue++;
+last=performance.now();
+ball.position.set(0,.32,0);
+velocity=0;
+}
+if(ball.position.z > 14){
+scoreRed++;
+last=performance.now();
+ball.position.set(0,.32,0);
+velocity=0;
+}
+document.getElementById('score').textContent=
+'MAVİ '+scoreBlue+' - '+scoreRed+' KIRMIZI';
+}
+
+ball.position.y=.32+Math.abs(Math.sin(t*4))*.05;
+renderer.render(scene,camera);
+}
+animate();
+
+addEventListener('resize',()=>{
+camera.aspect=innerWidth/innerHeight;
+camera.updateProjectionMatrix();
+renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
